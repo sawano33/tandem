@@ -22,3 +22,5 @@ export const usePath = () =>
     () => current,
     () => current,
   );
+// Accès pour les tests automatisés de la démo
+try { (window as unknown as { __nav: typeof navigate }).__nav = navigate; } catch {}

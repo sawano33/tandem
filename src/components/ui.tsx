@@ -240,7 +240,7 @@ export function Sheet({
           </button>
         </div>
         <div className="no-scrollbar flex-1 overflow-y-auto overflow-x-hidden px-5 pb-4 pt-3">{children}</div>
-        {footer && <div className="pb-safe border-t border-line bg-bg px-5 pt-3">{footer}</div>}
+        {footer && <div className="pb-safe bg-bg px-5 pt-3">{footer}</div>}
       </div>
     </div>
   );

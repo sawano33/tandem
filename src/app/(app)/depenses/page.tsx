@@ -63,12 +63,12 @@ export default function DepensesPage() {
               {showCats ? "Masquer les catégories" : "Voir par catégorie"}
             </button>
             {showCats && (
-              <div className="mt-1 divide-y divide-line">
+              <div className="mt-2 space-y-1.5">
                 {cats.map((c) => (
                   <button
                     key={c.id}
                     onClick={() => setCat(cat === c.id ? null : c.id)}
-                    className={cx("press flex w-full items-center gap-3 py-2.5 text-left", cat && cat !== c.id && "opacity-40")}
+                    className={cx("press flex w-full items-center gap-3 rounded-2xl bg-surface-2 py-2 pl-2 pr-3 text-left", cat && cat !== c.id && "opacity-40")}
                   >
                     <IconBubble name={c.icon} color={c.color} size={36} />
                     <span className="min-w-0 flex-1">
