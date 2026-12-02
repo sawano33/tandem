@@ -139,6 +139,8 @@ export type RecurringExpense = {
   active: boolean;
   /** prélèvement automatique : marquée payée toute seule à sa date */
   auto_pay?: boolean;
+  /** À partager entre vous (loyer, énergie…) — sinon la charge reste perso. */
+  shared?: boolean;
 };
 
 export type ScheduledTransaction = {

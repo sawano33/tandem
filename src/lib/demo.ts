@@ -98,7 +98,7 @@ export function buildDemo() {
     R("Forfait Guillaume", 1999, "Abonnements", null, "monthly", 22, DEMO_G),
     R("Forfait Emma", 1599, "Abonnements", null, "monthly", 24, DEMO_E),
     R("Netflix", 1349, "Abonnements", null, "monthly", 27, DEMO_E),
-  ].map((r) => ({ ...r, id: id(), household_id: H }));
+  ].map((r) => ({ ...r, id: id(), household_id: H, shared: ["Loyer", "Électricité", "Eau", "Assurance habitation", "Internet", "Netflix"].includes(r.label) }));
 
   const transactions: Transaction[] = [];
   const scheduled_transactions: ScheduledTransaction[] = [];

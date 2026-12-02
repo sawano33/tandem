@@ -6,7 +6,8 @@ import { ArrowRight, Scale } from "lucide-react";
 import { useData } from "@/lib/store";
 import { shareCharges, shareModeOf, type ShareMode } from "@/lib/finance";
 import { centsToInput, money, parseAmount } from "@/lib/format";
-import { Avatar, Card, Page, PageHeader, cx, inputClass } from "@/components/ui";
+import { Avatar, Card, Page, PageHeader, Toggle, cx, inputClass } from "@/components/ui";
+import { perMonth } from "@/lib/finance";
 
 const MODES: { value: ShareMode; label: string; hint: string }[] = [
   { value: "equal", label: "50 / 50", hint: "Chacun paie la moitié des charges fixes." },
@@ -54,7 +55,7 @@ export default function PartagePage() {
 
       {/* Le résultat d'abord, en une phrase */}
       <Card className="!p-5">
-        <p className="text-[14px] font-medium text-muted">Charges fixes à deux</p>
+        <p className="text-[14px] font-medium text-muted">Charges partagées</p>
         <p className="font-num tabular mt-0.5 text-[34px] font-semibold leading-tight text-ink">
           {money(r.total)} <span className="text-[15px] font-medium text-muted">/ mois</span>
         </p>
@@ -160,8 +161,25 @@ export default function PartagePage() {
           </Card>
         ))}
       </div>
+      {/* Quelles charges on partage */}
+      <p className="mb-1 mt-6 px-1 text-[14px] font-semibold text-ink">Quelles charges partager ?</p>
+      <p className="mb-2 px-1 text-[13px] text-muted">Le loyer ou l&apos;électricité, oui ; ton crédit ou tes abonnements perso, non.</p>
+      <Card className="space-y-1.5 !p-2">
+        {d.recurring_expenses.filter((x) => x.active).map((x) => (
+          <div key={x.id} className="flex items-center gap-3 rounded-2xl bg-surface-2 px-3 py-2.5">
+            <Avatar profile={profile(x.assigned_to ?? "")} size={22} />
+            <div className="min-w-0 flex-1">
+              <Toggle
+                checked={!!x.shared}
+                onChange={(v: boolean) => d.update("recurring_expenses", x.id, { shared: v })}
+                label={`${x.label} · ${money(perMonth(x))}`}
+              />
+            </div>
+          </div>
+        ))}
+      </Card>
       <p className="mt-5 px-2 text-center text-xs text-muted">
-        « Paie aujourd&apos;hui » = les charges fixes à son nom. <Link href="/profil/charges" className="font-semibold text-ink">Voir les charges</Link>
+        « Paie aujourd&apos;hui » = les charges partagées à son nom. <Link href="/profil/charges" className="font-semibold text-ink">Voir toutes les charges</Link>
       </p>
     </Page>
   );

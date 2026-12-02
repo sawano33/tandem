@@ -462,7 +462,8 @@ export function shareCharges({ recurring, memberIds, mode, incomes, custom }: {
   recurring: RecurringExpense[]; memberIds: string[]; mode: ShareMode;
   incomes?: Record<string, number>; custom?: Record<string, number>;
 }) {
-  const active = recurring.filter((r) => r.active);
+  // Seules les charges marquées « à partager » entrent dans le partage ; les charges perso restent à chacun
+  const active = recurring.filter((r) => r.active && r.shared);
   const paid: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]));
   for (const r of active) if (r.assigned_to && r.assigned_to in paid) paid[r.assigned_to] += perMonth(r);
   const total = memberIds.reduce((s, id) => s + paid[id], 0);
