@@ -6,13 +6,13 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ChartPie, Minus, PiggyBank, Plus } from "lucide-react";
 import { useData } from "@/lib/store";
 import { centsToInput, dayShort, money, monthISO, monthLabel, parseAmount, parseISODate, pct, today } from "@/lib/format";
-import { budgetLines, goalInScope, goalSaved, type BudgetLine } from "@/lib/finance";
+import { budgetLines, goalInScope, goalSaved, shareCharges, shareModeOf, txOfMonth, type BudgetLine } from "@/lib/finance";
 import { Icon, IconBubble, PALETTE } from "@/lib/icons";
 import { IconColorPicker } from "@/components/IconColorPicker";
 import { InvestSection } from "@/components/InvestSection";
 import type { SavingsGoal } from "@/lib/types";
 import { MonthSwitcher, ScopeSwitcher } from "@/components/Switchers";
-import { Button, Card, Chip, EmptyState, Field, Page, PageHeader, Progress, Segmented, Sheet, Toggle, cx, inputClass } from "@/components/ui";
+import { Avatar, Button, Card, Chip, EmptyState, Field, Page, PageHeader, Progress, Segmented, Sheet, Toggle, cx, inputClass } from "@/components/ui";
 
 export default function BudgetsPage() {
   return (
@@ -64,6 +64,12 @@ function BudgetsView({ adding, setAdding }: { adding: boolean; setAdding: (v: bo
   const [editing, setEditing] = useState<BudgetLine | null>(null);
   const total = lines.reduce((s, l) => s + l.budget.amount_cents, 0);
   const spent = lines.reduce((s, l) => s + l.spent, 0);
+  // Même règle de partage que pour les charges (50/50, au salaire ou en %)
+  const ids = d.members.map((m) => m.user_id);
+  const ratios = Object.fromEntries(
+    shareCharges({ recurring: [], memberIds: ids, mode: shareModeOf(d.household?.split_settings?.mode), incomes: d.household?.split_settings?.incomes, custom: d.household?.split_settings?.custom })
+      .lines.map((x) => [x.user_id, x.ratio]),
+  );
 
   return (
     <>
@@ -105,17 +111,65 @@ function BudgetsView({ adding, setAdding }: { adding: boolean; setAdding: (v: bo
                     {Math.round(l.ratio * 100)} %
                   </span>
                 </div>
-                <Progress ratio={l.ratio} color={l.category!.color} className="mt-3" />
-                <p className={cx("mt-1.5 text-[12px]", l.remaining < 0 ? "font-medium text-over" : "text-muted")}>
-                  {l.remaining >= 0 ? `Reste ${money(l.remaining)}` : `Dépassé de ${money(-l.remaining)}`}
-                  {l.budget.is_recurring && " · reconduit chaque mois"}
-                </p>
+                <BudgetSplit line={l} ratios={ratios} />
               </Card>
             ))}
           </div>
         </>
       )}
       <BudgetSheet open={adding || !!editing} line={editing} onClose={() => { setAdding(false); setEditing(null); }} />
+    </>
+  );
+}
+
+/**
+ * Barre d'un budget découpée par personne (qui a payé combien),
+ * puis pour chacun : sa part du budget et ce qu'il lui reste à payer pour que ce soit équitable.
+ */
+function BudgetSplit({ line: l, ratios }: { line: BudgetLine; ratios: Record<string, number> }) {
+  const d = useData();
+  const monthTx = txOfMonth(d.transactions, d.month).filter((t) => t.kind === "expense" && t.category_id === l.budget.category_id);
+  const people = d.members.map((m) => {
+    const own = monthTx.filter((t) => t.assigned_to === m.user_id).reduce((a, t) => a + t.amount_cents, 0);
+    // Une dépense « commune » compte pour chacun selon sa part
+    const common = monthTx.filter((t) => t.assigned_to === null).reduce((a, t) => a + t.amount_cents, 0);
+    const ratio = ratios[m.user_id] ?? 1 / Math.max(1, d.members.length);
+    const paid = own + Math.round(common * ratio);
+    const part = Math.round(l.budget.amount_cents * ratio);
+    return { id: m.user_id, profile: m.profile, paid, part, left: part - paid };
+  });
+  const budget = l.budget.amount_cents;
+  const base = Math.max(budget, l.spent);
+
+  return (
+    <>
+      <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-track">
+        {people.map((p) =>
+          p.paid > 0 ? (
+            <div key={p.id} className="h-full transition-[width] duration-700" style={{ width: `${(p.paid / base) * 100}%`, background: p.profile?.color ?? "#C5B6F2" }} />
+          ) : null,
+        )}
+      </div>
+      <p className={cx("mt-1.5 text-[12.5px]", l.remaining < 0 ? "font-medium text-over" : "text-muted")}>
+        {l.remaining >= 0 ? `Reste ${money(l.remaining)} sur le budget` : `Budget dépassé de ${money(-l.remaining)}`}
+      </p>
+      {people.length > 1 && (
+        <div className="mt-3 space-y-1.5">
+          <p className="px-1 text-[11.5px] text-muted">Payé par chacun, sur sa part du budget</p>
+          {people.map((p) => (
+            <div key={p.id} className="flex items-center gap-2.5 rounded-2xl bg-surface-2 px-3 py-2">
+              <Avatar profile={p.profile} size={24} />
+              <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
+                <b className="font-num tabular">{money(p.paid)}</b>
+                <span className="text-muted"> sur {money(p.part)}</span>
+              </span>
+              <span className={cx("font-num tabular shrink-0 text-[12.5px] font-semibold", p.left > 0 ? "text-ink" : "text-ok")}>
+                {p.left > 0 ? `reste ${money(p.left)}` : p.left < 0 ? `+${money(-p.left)}` : "ok"}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }
