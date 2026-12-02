@@ -439,3 +439,53 @@ export function bankBalance(profile: { id: string; bank_balance_cents?: number |
   }
   return { cents: profile.bank_balance_cents + delta, base: profile.bank_balance_cents, at: profile.bank_balance_at, delta, count };
 }
+
+/* ------------------------------------------------------------------ */
+/* Partage des charges fixes : simple et lisible                        */
+/* ------------------------------------------------------------------ */
+
+/** Montant mensuel moyen d'une charge (une annuelle compte pour 1/12 par mois). */
+export const perMonth = (r: RecurringExpense) => Math.round(r.amount_cents * (PER_MONTH[r.frequency] ?? 1));
+
+export type ShareMode = "equal" | "prorata" | "custom";
+/** Les anciens modes (prorata après crédits, même effort) se lisent comme « au prorata ». */
+export const shareModeOf = (m?: string | null): ShareMode =>
+  m === "custom" ? "custom" : m === "prorata" || m === "prorata_after_credits" || m === "equal_rate" ? "prorata" : "equal";
+
+/**
+ * Qui paie quoi des charges fixes, et combien l'un doit verser à l'autre pour que ce soit équitable.
+ * - equal : moitié-moitié
+ * - prorata : selon les salaires indiqués (repli sur moitié-moitié s'il en manque un)
+ * - custom : pourcentage choisi
+ */
+export function shareCharges({ recurring, memberIds, mode, incomes, custom }: {
+  recurring: RecurringExpense[]; memberIds: string[]; mode: ShareMode;
+  incomes?: Record<string, number>; custom?: Record<string, number>;
+}) {
+  const active = recurring.filter((r) => r.active);
+  const paid: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]));
+  for (const r of active) if (r.assigned_to && r.assigned_to in paid) paid[r.assigned_to] += perMonth(r);
+  const total = memberIds.reduce((s, id) => s + paid[id], 0);
+
+  let ratio: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 1 / Math.max(1, memberIds.length)]));
+  let missingIncomes = false;
+  if (mode === "prorata") {
+    const inc = memberIds.map((id) => incomes?.[id] ?? 0);
+    const sum = inc.reduce((a, b) => a + b, 0);
+    if (inc.every((v) => v > 0)) ratio = Object.fromEntries(memberIds.map((id, i) => [id, inc[i] / sum]));
+    else missingIncomes = true;
+  } else if (mode === "custom" && memberIds.length) {
+    const first = Math.min(100, Math.max(0, custom?.[memberIds[0]] ?? 50));
+    ratio = Object.fromEntries(memberIds.map((id, i) => [id, i === 0 ? first / 100 : (100 - first) / 100 / Math.max(1, memberIds.length - 1)]));
+  }
+
+  const lines = memberIds.map((id) => {
+    const due = Math.round(total * ratio[id]);
+    return { user_id: id, paid: paid[id], ratio: ratio[id], due, diff: paid[id] - due };
+  });
+  // À deux : celui qui paie moins que sa part verse la différence à l'autre
+  const payer = lines.find((l) => l.diff < 0);
+  const receiver = lines.find((l) => l.diff > 0);
+  const transfer = payer && receiver ? { from: payer.user_id, to: receiver.user_id, cents: Math.min(-payer.diff, receiver.diff) } : null;
+  return { total, lines, transfer, missingIncomes };
+}

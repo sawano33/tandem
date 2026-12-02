@@ -1,14 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Landmark, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { useData } from "@/lib/store";
-import { bankBalance } from "@/lib/finance";
-import { money } from "@/lib/format";
+import { bankBalance, occurrencesForMonth } from "@/lib/finance";
+import { money, monthStart } from "@/lib/format";
 import { Avatar, Button, Field, Sheet, cx, inputClass } from "@/components/ui";
 import type { Profile } from "@/lib/types";
 
-const when = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** « 2 018,41 », « -35,5 », « 1 200 € » → centimes (négatif accepté : découvert). */
 function parseBalance(input: string): number | null {
@@ -17,7 +16,10 @@ function parseBalance(input: string): number | null {
   return Math.round(parseFloat(clean) * 100);
 }
 
-/** Carte « Compte perso » : le solde de la banque, suivi au fil des saisies. */
+/**
+ * Carte « Compte » : pour chacun, le solde comme à la banque,
+ * et ce qu'il restera une fois passées ses charges fixes du mois pas encore cochées.
+ */
 export function BankBalanceCard() {
   const d = useData();
   const [open, setOpen] = useState(false);
@@ -27,49 +29,54 @@ export function BankBalanceCard() {
     .filter((p) => d.scope === "all" || p.id === d.scope)
     .sort((a, b) => (a.id === d.me?.id ? -1 : b.id === d.me?.id ? 1 : 0));
   if (!people.length) return null;
+  const occ = occurrencesForMonth(d.recurring_expenses, d.scheduled_transactions, monthStart(new Date()), "all");
+  const solo = people.length === 1;
 
   return (
-    <section className="animate-rise mt-3 rounded-[26px] border border-line bg-surface p-5">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-[14px] font-medium text-muted">
-          <Landmark size={15} /> {people.length > 1 ? "Comptes perso" : "Compte perso"}
-        </p>
-        <span className="text-[12px] text-muted">comme dans la banque</span>
-      </div>
-      <div className="mt-2 divide-y divide-line">
-        {people.map((p) => {
-          const b = bankBalance(p, d.transactions);
-          const mine = p.id === d.me?.id;
-          return (
-            <div key={p.id} className="flex items-center gap-3 py-2.5">
-              {people.length > 1 && <Avatar profile={p} size={32} />}
-              <div className="min-w-0 flex-1">
-                {b ? (
-                  <>
-                    <p className={cx("font-num tabular text-[26px] font-semibold leading-tight", b.cents < 0 ? "text-over" : "text-ink")}>{money(b.cents)}</p>
-                    <p className="truncate text-[12px] text-muted">
-                      recalé le {when.format(new Date(b.at))}
-                      {b.count > 0 && ` · ${b.delta >= 0 ? "+" : "−"}${money(Math.abs(b.delta))} depuis`}
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-[14px] text-muted">
-                    {mine ? "Indique ton solde pour suivre ton compte." : `${p.first_name} n'a pas encore indiqué son solde.`}
-                  </p>
-                )}
-              </div>
+    <section className="animate-rise mt-4 space-y-2">
+      {people.map((p) => {
+        const b = bankBalance(p, d.transactions);
+        const mine = p.id === d.me?.id;
+        const left = occ.filter((o) => o.status === "pending" && o.recurring.assigned_to === p.id);
+        const leftCents = left.reduce((a, o) => a + o.amount_cents, 0);
+        return (
+          <div key={p.id} className="rounded-[26px] bg-surface p-5">
+            <div className="flex items-center gap-2">
+              <Avatar profile={p} size={solo ? 26 : 28} />
+              <p className="flex-1 text-[14px] font-medium text-muted">{mine ? "Mon compte" : `Compte de ${p.first_name}`}</p>
               {mine && (
                 <button
                   onClick={() => setOpen(true)}
-                  className="press flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface-2 px-3.5 text-[13px] font-semibold text-ink"
+                  className="press flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-[12.5px] font-semibold text-ink"
                 >
-                  <RefreshCw size={14} /> {b ? "Recaler" : "Indiquer"}
+                  <RefreshCw size={13} /> {b ? "Recaler" : "Indiquer"}
                 </button>
               )}
             </div>
-          );
-        })}
-      </div>
+            {b ? (
+              <>
+                <p className={cx("num-in font-num tabular mt-2 font-semibold leading-tight", solo ? "text-[42px]" : "text-[32px]", b.cents < 0 ? "text-over" : "text-ink")}>
+                  {money(b.cents)}
+                </p>
+                <div className="mt-3 flex items-center justify-between rounded-2xl bg-surface-2 px-4 py-3">
+                  <span className="text-[13.5px] text-muted">
+                    {left.length ? `Après ${left.length} charge${left.length > 1 ? "s" : ""} à venir` : "Toutes les charges du mois sont passées"}
+                  </span>
+                  {left.length > 0 && (
+                    <span className={cx("font-num tabular text-[16px] font-semibold", b.cents - leftCents < 0 ? "text-over" : "text-ink")}>
+                      {money(b.cents - leftCents)}
+                    </span>
+                  )}
+                </div>
+              </>
+            ) : (
+              <p className="mt-2 text-[14px] text-muted">
+                {mine ? "Indique le solde affiché par ta banque pour suivre ton compte ici." : `${p.first_name} n'a pas encore indiqué son solde.`}
+              </p>
+            )}
+          </div>
+        );
+      })}
       <RecalSheet open={open} onClose={() => setOpen(false)} />
     </section>
   );

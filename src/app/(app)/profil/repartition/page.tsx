@@ -1,163 +1,168 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useState } from "react";
+import { ArrowRight, Scale } from "lucide-react";
 import { useData } from "@/lib/store";
-import { averageIncome, computeSplit } from "@/lib/finance";
+import { shareCharges, shareModeOf, type ShareMode } from "@/lib/finance";
 import { centsToInput, money, parseAmount } from "@/lib/format";
-import type { SplitMode } from "@/lib/types";
-import { Avatar, Button, Card, Page, PageHeader, cx, inputClass } from "@/components/ui";
+import { Avatar, Card, Page, PageHeader, cx, inputClass } from "@/components/ui";
 
-const MODES: { value: SplitMode; label: string; hint: string }[] = [
-  { value: "equal", label: "50 / 50", hint: "Chacun paie la moitié des dépenses communes." },
-  { value: "prorata", label: "Au prorata", hint: "Chacun paie selon son salaire net." },
-  { value: "prorata_after_credits", label: "Prorata après crédits", hint: "Prorata du salaire, une fois les crédits personnels déduits." },
-  { value: "equal_rate", label: "Même effort", hint: "Chacun garde le même % de son salaire une fois tout payé." },
-  { value: "custom", label: "Personnalisé", hint: "Vous fixez vous-mêmes les pourcentages." },
+const MODES: { value: ShareMode; label: string; hint: string }[] = [
+  { value: "equal", label: "50 / 50", hint: "Chacun paie la moitié des charges fixes." },
+  { value: "prorata", label: "Au salaire", hint: "Celui qui gagne plus paie plus, en proportion de son salaire." },
+  { value: "custom", label: "Pourcentage", hint: "Vous choisissez vous-mêmes la part de chacun." },
 ];
 
-export default function RepartitionPage() {
+/** Partage des charges fixes : une méthode, et une phrase « qui verse combien à qui ». */
+export default function PartagePage() {
   const d = useData();
-  const settings = d.household?.split_settings ?? { mode: "equal_rate" as SplitMode };
+  const settings = d.household?.split_settings;
   const ids = d.members.map((m) => m.user_id);
+  const profile = (id: string) => d.members.find((m) => m.user_id === id)?.profile;
 
-  const [mode, setMode] = useState<SplitMode>(settings.mode);
+  const [mode, setMode] = useState<ShareMode>(shareModeOf(settings?.mode));
   const [incomes, setIncomes] = useState<Record<string, string>>(() =>
-    Object.fromEntries(ids.map((id) => [id, centsToInput(settings.incomes?.[id] ?? averageIncome(d.transactions, id))])),
+    Object.fromEntries(ids.map((id) => [id, settings?.incomes?.[id] ? centsToInput(settings.incomes[id]) : ""])),
   );
-  const [custom, setCustom] = useState<number>(() => settings.custom?.[ids[0]] ?? 60);
+  const [first, setFirst] = useState<number>(() => settings?.custom?.[ids[0]] ?? 50);
 
   const incomeCents = Object.fromEntries(ids.map((id) => [id, parseAmount(incomes[id] ?? "") ?? 0]));
-  const customMap = ids.length === 2 ? { [ids[0]]: custom, [ids[1]]: 100 - custom } : {};
-  const params = { memberIds: ids, incomes: incomeCents, custom: customMap, recurring: d.recurring_expenses, transactions: d.transactions, categories: d.categories };
-  const result = useMemo(() => computeSplit({ mode, ...params }), [mode, JSON.stringify(incomeCents), custom, d.recurring_expenses, d.transactions]); // eslint-disable-line react-hooks/exhaustive-deps
-  const compare = MODES.filter((m) => m.value !== "custom").map((m) => ({ m, r: computeSplit({ mode: m.value, ...params }) }));
+  const custom = ids.length === 2 ? { [ids[0]]: first, [ids[1]]: 100 - first } : {};
+  const r = shareCharges({ recurring: d.recurring_expenses, memberIds: ids, mode, incomes: incomeCents, custom });
 
-  async function save() {
-    const ok = await d.updateHousehold({ split_settings: { mode, incomes: incomeCents, custom: customMap } });
-    if (ok) d.toast("Répartition enregistrée");
+  // Enregistre tout de suite : pas de bouton à chercher
+  const persist = (patch: { mode?: ShareMode; incomes?: Record<string, number>; custom?: Record<string, number> }) =>
+    d.updateHousehold({ split_settings: { mode: patch.mode ?? mode, incomes: patch.incomes ?? incomeCents, custom: patch.custom ?? custom } });
+
+  if (ids.length < 2) {
+    return (
+      <Page>
+        <PageHeader title="Partage des charges" back="/profil" />
+        <Card className="!p-5 text-[15px] text-muted">
+          Invitez votre partenaire pour partager les charges. <Link href="/profil/partenaire" className="font-semibold text-ink">Inviter</Link>
+        </Card>
+      </Page>
+    );
   }
 
-  const profile = (id: string) => d.members.find((m) => m.user_id === id)?.profile;
+  const name = (id: string) => profile(id)?.first_name ?? "…";
 
   return (
     <Page>
-      <PageHeader title="Répartition" back="/profil" subtitle="Qui paie combien des dépenses communes" />
+      <PageHeader title="Partage des charges" back="/profil" />
 
-      <p className="mb-2 px-1 text-[13px] font-medium text-muted">Salaires nets mensuels</p>
-      <div className="grid grid-cols-2 gap-3">
-        {ids.map((id) => (
-          <Card key={id} className="!p-3">
-            <div className="mb-2 flex items-center gap-2">
-              <Avatar profile={profile(id)} size={24} />
-              <span className="text-sm font-medium text-ink">{profile(id)?.first_name}</span>
+      {/* Le résultat d'abord, en une phrase */}
+      <Card className="!p-5">
+        <p className="text-[14px] font-medium text-muted">Charges fixes à deux</p>
+        <p className="font-num tabular mt-0.5 text-[34px] font-semibold leading-tight text-ink">
+          {money(r.total)} <span className="text-[15px] font-medium text-muted">/ mois</span>
+        </p>
+        <div className="mt-4 rounded-2xl bg-surface-2 p-4">
+          {r.transfer && r.transfer.cents >= 100 ? (
+            <div className="flex items-center gap-3">
+              <Avatar profile={profile(r.transfer.from)} size={36} />
+              <ArrowRight size={18} className="shrink-0 text-muted" />
+              <Avatar profile={profile(r.transfer.to)} size={36} />
+              <p className="min-w-0 flex-1 text-[15px] leading-snug text-ink">
+                <b>{name(r.transfer.from)}</b> verse <b className="font-num tabular">{money(r.transfer.cents)}</b> à {name(r.transfer.to)} chaque mois
+              </p>
             </div>
-            <input
-              value={incomes[id] ?? ""}
-              onChange={(e) => setIncomes({ ...incomes, [id]: e.target.value })}
-              inputMode="decimal"
-              className={cx(inputClass, "font-num h-11 text-lg")}
-              aria-label={`Salaire de ${profile(id)?.first_name}`}
-            />
-          </Card>
-        ))}
-      </div>
+          ) : (
+            <p className="flex items-center gap-2 text-[15px] text-ink">
+              <Scale size={18} className="text-ok" /> Vous êtes à l&apos;équilibre, personne ne doit rien.
+            </p>
+          )}
+        </div>
+      </Card>
 
-      <p className="mb-2 mt-6 px-1 text-[13px] font-medium text-muted">Méthode</p>
-      <div className="grid grid-cols-2 gap-2">
+      {/* La méthode */}
+      <p className="mb-2 mt-6 px-1 text-[14px] font-semibold text-ink">Comment partager ?</p>
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-surface p-1">
         {MODES.map((m) => (
           <button
             key={m.value}
-            onClick={() => setMode(m.value)}
-            className={cx(
-              "press rounded-2xl border p-3 text-left",
-              mode === m.value ? "border-transparent bg-grad-cta text-aubergine" : "border-line bg-surface text-ink",
-            )}
+            onClick={() => {
+              setMode(m.value);
+              persist({ mode: m.value });
+            }}
+            className={cx("press rounded-full py-2.5 text-[13.5px] font-semibold transition-colors", mode === m.value ? "bg-strong text-on-strong" : "text-muted")}
           >
-            <span className="block text-[15px] font-semibold">{m.label}</span>
-            <span className={cx("mt-0.5 block text-[12px] leading-snug", mode === m.value ? "text-aubergine/75" : "text-muted")}>{m.hint}</span>
+            {m.label}
           </button>
         ))}
       </div>
+      <p className="mt-2 px-1 text-[13px] text-muted">{MODES.find((m) => m.value === mode)?.hint}</p>
 
-      {mode === "custom" && ids.length === 2 && (
-        <Card className="mt-3">
-          <div className="flex justify-between text-sm font-medium text-ink">
-            <span>{profile(ids[0])?.first_name} {custom} %</span>
-            <span>{profile(ids[1])?.first_name} {100 - custom} %</span>
-          </div>
-          <input type="range" min={0} max={100} step={5} value={custom} onChange={(e) => setCustom(Number(e.target.value))} className="mt-3 w-full accent-[#FFAE97]" />
+      {mode === "prorata" && (
+        <Card className="mt-3 space-y-3 !p-4">
+          <p className="text-[13px] text-muted">Salaires nets par mois</p>
+          {ids.map((id) => (
+            <label key={id} className="flex items-center gap-3">
+              <Avatar profile={profile(id)} size={32} />
+              <span className="w-20 shrink-0 truncate text-[14px] text-ink">{name(id)}</span>
+              <input
+                value={incomes[id] ?? ""}
+                onChange={(e) => setIncomes((v) => ({ ...v, [id]: e.target.value }))}
+                onBlur={() => persist({})}
+                inputMode="decimal"
+                placeholder="0"
+                className={cx(inputClass, "font-num h-11 text-right")}
+              />
+              <span className="text-muted">€</span>
+            </label>
+          ))}
+          {r.missingIncomes && <p className="text-[12.5px] text-muted">Indiquez les deux salaires nets. En attendant, c&apos;est moitié-moitié.</p>}
         </Card>
       )}
 
-      {/* Résultat */}
-      <Card className="bg-grad-night mt-5 !p-5 text-white">
-        <p className="text-sm text-white/70">Dépenses communes par mois</p>
-        <p className="font-num tabular text-[30px] font-semibold">{money(result.base)}</p>
-        <p className="text-[12px] text-white/60">
-          Charges fixes communes {money(result.commonFixed)} · moyenne réelle des 3 derniers mois {money(result.commonAvg)}
-        </p>
-      </Card>
+      {mode === "custom" && (
+        <Card className="mt-3 !p-4">
+          <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
+            <span>{name(ids[0])} {first} %</span>
+            <span>{name(ids[1])} {100 - first} %</span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={first}
+            onChange={(e) => setFirst(Number(e.target.value))}
+            onPointerUp={() => persist({})}
+            onKeyUp={() => persist({})}
+            className="mt-3 w-full accent-[#C5B6F2]"
+            aria-label={`Part de ${name(ids[0])}`}
+          />
+        </Card>
+      )}
 
-      <div className="mt-3 space-y-3">
-        {result.lines.map((l) => (
-          <Card key={l.user_id}>
+      {/* Détail par personne, en clair */}
+      <p className="mb-2 mt-6 px-1 text-[14px] font-semibold text-ink">Chacun</p>
+      <div className="space-y-2">
+        {r.lines.map((l) => (
+          <Card key={l.user_id} className="!p-4">
             <div className="flex items-center gap-3">
-              <Avatar profile={profile(l.user_id)} size={40} />
-              <div className="flex-1">
-                <p className="font-semibold text-ink">{profile(l.user_id)?.first_name}</p>
-                <p className="text-[12px] text-muted">{Math.round(l.share * 100)} % des dépenses communes</p>
-              </div>
-              <div className="text-right">
-                <p className="font-num tabular text-xl font-semibold text-ink">{money(l.contribution)}</p>
-                <p className="text-[12px] text-muted">du commun</p>
-              </div>
+              <Avatar profile={profile(l.user_id)} size={36} />
+              <p className="flex-1 text-[15px] font-semibold text-ink">{name(l.user_id)}</p>
+              <p className="text-[13px] text-muted">{Math.round(l.ratio * 100)} % des charges</p>
             </div>
-            <div className="mt-3 space-y-1 border-t border-line pt-3 text-[13px]">
-              <Row label="Salaire" value={money(l.income)} />
-              <Row label="Part du commun" value={`− ${money(l.contribution)}`} />
-              <Row label="Charges perso (crédit, forfait…)" value={`− ${money(l.personalFixed)}`} />
-              <div className="flex justify-between pt-1 text-[15px] font-semibold">
-                <span className="text-ink">Reste pour soi</span>
-                <span className={cx("tabular", l.left < 0 ? "text-over" : "text-ok")}>
-                  {money(l.left)} · {Math.round(l.leftRatio * 100)} %
-                </span>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-2xl bg-surface-2 p-3">
+                <p className="text-[12px] text-muted">Paie aujourd&apos;hui</p>
+                <p className="font-num tabular text-[17px] font-semibold text-ink">{money(l.paid)}</p>
+              </div>
+              <div className="rounded-2xl bg-surface-2 p-3">
+                <p className="text-[12px] text-muted">Sa part</p>
+                <p className="font-num tabular text-[17px] font-semibold text-ink">{money(l.due)}</p>
               </div>
             </div>
           </Card>
         ))}
       </div>
-
-      {/* Comparaison des méthodes */}
-      <p className="mb-2 mt-6 px-1 text-[13px] font-medium text-muted">Comparer : reste pour soi selon la méthode</p>
-      <Card className="py-2">
-        {compare.map(({ m, r }) => (
-          <button key={m.value} onClick={() => setMode(m.value)} className="press flex w-full items-center gap-3 py-2.5 text-left">
-            <span className={cx("min-w-0 flex-1 text-[14px]", mode === m.value ? "font-semibold text-ink" : "text-ink")}>{m.label}</span>
-            {r.lines.map((l) => (
-              <span key={l.user_id} className={cx("tabular w-24 text-right text-[13px]", l.left < 0 ? "text-over" : "text-muted")}>
-                <span className="mr-1 inline-block h-2 w-2 rounded-full" style={{ background: profile(l.user_id)?.color }} />
-                {money(l.left).replace(",00", "")}
-              </span>
-            ))}
-          </button>
-        ))}
-      </Card>
-      <p className="mt-2 px-2 text-xs text-muted">
-        Les dépenses personnelles restent payées par chacun sur son compte. Ce qui reste sert à épargner, chacun de son côté.
+      <p className="mt-5 px-2 text-center text-xs text-muted">
+        « Paie aujourd&apos;hui » = les charges fixes à son nom. <Link href="/profil/charges" className="font-semibold text-ink">Voir les charges</Link>
       </p>
-
-      <Button className="mt-5" onClick={save}>
-        Enregistrer cette répartition
-      </Button>
     </Page>
-  );
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between text-muted">
-      <span>{label}</span>
-      <span className="tabular">{value}</span>
-    </div>
   );
 }

@@ -54,7 +54,7 @@ export default function ProfilPage() {
         <ListRow href="/profil/categories" left={<Bubble><Shapes size={18} /></Bubble>} title="Catégories" right={chev} />
         <ListRow href="/profil/charges" left={<Bubble><Repeat size={18} /></Bubble>} title="Charges fixes" subtitle={`${d.recurring_expenses.filter((r) => r.active).length} prélèvements`} right={chev} />
         <ListRow href="/profil/partenaire" left={<Bubble><Users size={18} /></Bubble>} title="Partenaire" subtitle={d.partner ? d.partner.first_name : "Inviter"} right={chev} />
-        <ListRow href="/profil/repartition" left={<Bubble><Scale size={18} /></Bubble>} title="Répartition à deux" subtitle="Qui paie combien du commun" right={chev} />
+        <ListRow href="/profil/repartition" left={<Bubble><Scale size={18} /></Bubble>} title="Partage des charges" subtitle="50/50, au salaire ou en %" right={chev} />
         <ListRow href="/profil/notifications" left={<Bubble><Bell size={18} /></Bubble>} title="Notifications" right={chev} />
       </Card>
 
