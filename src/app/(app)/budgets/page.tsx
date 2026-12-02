@@ -25,28 +25,34 @@ export default function BudgetsPage() {
 function BudgetsInner() {
   const params = useSearchParams();
   const router = useRouter();
-  const view = params.get("vue") === "epargne" ? "epargne" : "budgets";
+  const vue = params.get("vue");
+  const view = vue === "epargne" ? "epargne" : vue === "projets" ? "projets" : "budgets";
   const [adding, setAdding] = useState(false);
 
   return (
     <Page>
       <PageHeader
-        title={view === "budgets" ? "Budgets" : "Épargne"}
+        title={view === "budgets" ? "Budgets" : view === "projets" ? "Projets" : "Épargne"}
         right={
-          <button onClick={() => setAdding(true)} aria-label="Ajouter" className="press flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink">
+          view !== "epargne" && <button onClick={() => setAdding(true)} aria-label="Ajouter" className="press flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink">
             <Plus size={22} />
           </button>
         }
       />
       <Segmented
         value={view}
-        onChange={(v) => router.replace(v === "epargne" ? "/budgets?vue=epargne" : "/budgets")}
+        onChange={(v) => router.replace(v === "budgets" ? "/budgets" : `/budgets?vue=${v}`)}
         options={[
           { value: "budgets", label: "Budgets" },
           { value: "epargne", label: "Épargne" },
+          { value: "projets", label: "Projets" },
         ]}
       />
-      {view === "budgets" ? <BudgetsView adding={adding} setAdding={setAdding} /> : <SavingsView adding={adding} setAdding={setAdding} />}
+      {view === "budgets" ? (
+        <BudgetsView adding={adding} setAdding={setAdding} />
+      ) : (
+        <SavingsView part={view} adding={adding} setAdding={setAdding} />
+      )}
     </Page>
   );
 }
@@ -195,7 +201,7 @@ function BudgetSheet({ open, line, onClose }: { open: boolean; line: BudgetLine 
 }
 
 // =================================================================== Épargne
-function SavingsView({ adding, setAdding }: { adding: boolean; setAdding: (v: boolean) => void }) {
+function SavingsView({ part, adding, setAdding }: { part: "epargne" | "projets"; adding: boolean; setAdding: (v: boolean) => void }) {
   const d = useData();
   const [selected, setSelected] = useState<SavingsGoal | null>(null);
   const [editing, setEditing] = useState<SavingsGoal | null>(null);
@@ -206,10 +212,12 @@ function SavingsView({ adding, setAdding }: { adding: boolean; setAdding: (v: bo
   return (
     <>
       <ScopeSwitcher className="mt-3" />
-      <InvestSection />
-      <div className="mb-2.5 mt-7 flex items-baseline justify-between px-1">
-        <h2 className="font-display text-xl font-semibold text-ink">Projets</h2>
-        {goals.length > 0 && <span className="tabular text-sm text-muted">{money(saved)} / {money(target)}</span>}
+      {part === "epargne" && <InvestSection />}
+      {part === "projets" && (
+      <>
+      <div className="mb-2.5 mt-5 flex items-baseline justify-between px-1">
+        <h2 className="text-[14px] font-medium text-muted">Mis de côté</h2>
+        {goals.length > 0 && <span className="font-num tabular text-sm text-muted">{money(saved)} / {money(target)}</span>}
       </div>
       {goals.length === 0 ? (
         <EmptyState
@@ -246,6 +254,8 @@ function SavingsView({ adding, setAdding }: { adding: boolean; setAdding: (v: bo
             })}
           </div>
         </>
+      )}
+      </>
       )}
       <GoalSheet
         open={adding || !!editing}

@@ -33,8 +33,6 @@ export function InvestSection() {
       <div className="mt-3 space-y-3">
         {accounts.map((a) => {
           const lines = d.holdings.filter((h) => h.account_id === a.id);
-          const invested = lines.reduce((s, h) => s + (h.invested_cents ?? 0), 0);
-          const gain = invested ? a.balance_cents - invested : null;
           return (
             <Card key={a.id} onClick={() => setOpen(a)}>
               <div className="flex items-center gap-3">
@@ -50,17 +48,11 @@ export function InvestSection() {
                 </div>
                 <div className="text-right">
                   <p className="font-num tabular text-lg font-semibold text-ink">{money(a.balance_cents)}</p>
-                  {gain !== null && (
-                    <p className={cx("tabular flex items-center justify-end gap-1 text-[12px] font-medium", gain >= 0 ? "text-ok" : "text-over")}>
-                      {gain >= 0 ? <TrendingUp size={12} /> : <TrendingDown size={12} />}
-                      {gain >= 0 ? "+" : "−"}
-                      {money(Math.abs(gain))}
-                    </p>
-                  )}
+
                 </div>
               </div>
               {lines.length > 0 && (
-                <div className="mt-3 space-y-1.5 border-t border-line pt-3">
+                <div className="mt-3 space-y-1.5 rounded-2xl bg-surface-2 p-3">
                   {lines.map((h) => (
                     <div key={h.id} className="flex justify-between gap-3 text-[13px]">
                       <span className="truncate text-ink">{h.name}</span>
