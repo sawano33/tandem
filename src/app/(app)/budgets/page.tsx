@@ -3,7 +3,7 @@
 import { confirmAction } from "@/lib/demo";
 import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ChartPie, PiggyBank, Plus } from "lucide-react";
+import { ChartPie, Minus, PiggyBank, Plus } from "lucide-react";
 import { useData } from "@/lib/store";
 import { centsToInput, dayShort, money, monthISO, monthLabel, parseAmount, parseISODate, pct, today } from "@/lib/format";
 import { budgetLines, goalInScope, goalSaved, type BudgetLine } from "@/lib/finance";
@@ -463,7 +463,22 @@ function GoalSheet({ open, goal, onClose }: { open: boolean; goal: SavingsGoal |
           <input value={target} onChange={(e) => setTarget(e.target.value)} inputMode="decimal" placeholder="5 000" className={inputClass} />
         </Field>
         <Field label="Date cible (facultatif)">
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+          <div className="flex items-center gap-2">
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={cx(inputClass, "min-w-0 flex-1")} />
+            {date && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setDate("");
+                }}
+                aria-label="Retirer la date"
+                className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-surface-2 text-ink"
+              >
+                <Minus size={20} />
+              </button>
+            )}
+          </div>
         </Field>
         <div>
           <p className="mb-2 px-1 text-[13px] font-medium text-muted">Objectif</p>
