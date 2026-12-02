@@ -4,6 +4,7 @@ import "@fontsource-variable/fraunces/opsz-italic.css";
 import "@fontsource-variable/inter";
 import "./globals.css";
 import { ServiceWorker } from "@/components/ServiceWorker";
+import { StaleBundleGuard } from "@/components/Recover";
 
 export const metadata: Metadata = {
   title: "TANDEM",
@@ -37,6 +38,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <ServiceWorker />
+        <StaleBundleGuard />
       </body>
     </html>
   );
