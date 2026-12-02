@@ -95,9 +95,9 @@ export default function PartagePage() {
       </div>
       <p className="mt-2 px-1 text-[13px] text-muted">{MODES.find((m) => m.value === mode)?.hint}</p>
 
-      {mode === "prorata" && (
+      {(
         <Card className="mt-3 space-y-3 !p-4">
-          <p className="text-[13px] text-muted">Salaires nets par mois</p>
+          <p className="text-[13px] text-muted">Salaires nets par mois{mode !== "prorata" && " (servent aussi au camembert de l'accueil)"}</p>
           {ids.map((id) => (
             <label key={id} className="flex items-center gap-3">
               <Avatar profile={profile(id)} size={32} />
@@ -113,7 +113,7 @@ export default function PartagePage() {
               <span className="text-muted">€</span>
             </label>
           ))}
-          {r.missingIncomes && <p className="text-[12.5px] text-muted">Indiquez les deux salaires nets. En attendant, c&apos;est moitié-moitié.</p>}
+          {mode === "prorata" && r.missingIncomes && <p className="text-[12.5px] text-muted">Indiquez les deux salaires nets. En attendant, c&apos;est moitié-moitié.</p>}
         </Card>
       )}
 
