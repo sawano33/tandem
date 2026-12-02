@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Scale } from "lucide-react";
+import { ArrowRight, Plus, Scale } from "lucide-react";
+import { ChargeSheet } from "@/components/ChargeSheet";
 import { useData } from "@/lib/store";
 import { shareCharges, shareModeOf, type ShareMode } from "@/lib/finance";
 import { centsToInput, money, parseAmount } from "@/lib/format";
@@ -27,6 +28,7 @@ export default function PartagePage() {
     Object.fromEntries(ids.map((id) => [id, settings?.incomes?.[id] ? centsToInput(settings.incomes[id]) : ""])),
   );
   const [first, setFirst] = useState<number>(() => settings?.custom?.[ids[0]] ?? 50);
+  const [adding, setAdding] = useState(false);
 
   const incomeCents = Object.fromEntries(ids.map((id) => [id, parseAmount(incomes[id] ?? "") ?? 0]));
   const custom = ids.length === 2 ? { [ids[0]]: first, [ids[1]]: 100 - first } : {};
@@ -162,7 +164,12 @@ export default function PartagePage() {
         ))}
       </div>
       {/* Quelles charges on partage */}
-      <p className="mb-1 mt-6 px-1 text-[14px] font-semibold text-ink">Quelles charges partager ?</p>
+      <div className="mb-1 mt-6 flex items-center justify-between px-1">
+        <p className="text-[14px] font-semibold text-ink">Quelles charges partager ?</p>
+        <button onClick={() => setAdding(true)} className="press flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-semibold text-ink">
+          <Plus size={15} /> Ajouter
+        </button>
+      </div>
       <p className="mb-2 px-1 text-[13px] text-muted">Le loyer ou l&apos;électricité, oui ; ton crédit ou tes abonnements perso, non.</p>
       <Card className="space-y-1.5 !p-2">
         {d.recurring_expenses.filter((x) => x.active).map((x) => (
@@ -179,8 +186,10 @@ export default function PartagePage() {
         ))}
       </Card>
       <p className="mt-5 px-2 text-center text-xs text-muted">
-        « Paie aujourd&apos;hui » = les charges partagées à son nom. <Link href="/profil/charges" className="font-semibold text-ink">Voir toutes les charges</Link>
+        Une charge ajoutée ici apparaît aussi dans les charges fixes, sur l&apos;accueil et dans le partage.
+        <br />« Paie aujourd&apos;hui » = les charges partagées à son nom. <Link href="/profil/charges" className="font-semibold text-ink">Voir toutes les charges</Link>
       </p>
+      <ChargeSheet item={adding ? "new" : null} onClose={() => setAdding(false)} defaultShared />
     </Page>
   );
 }
