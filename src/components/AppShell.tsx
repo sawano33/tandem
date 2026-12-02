@@ -8,6 +8,7 @@ import { AddSheet } from "./AddSheet";
 import { Toasts } from "./Toasts";
 import { NotificationEngine } from "./NotificationEngine";
 import { AutoSettle } from "./ChargeCheck";
+import { PullToRefresh } from "./PullToRefresh";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { ready } = useData();
@@ -23,6 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Toasts />
           <NotificationEngine />
           <AutoSettle />
+          <PullToRefresh />
         </>
       )}
       {splash && <Splash ready={ready} onDone={done} />}

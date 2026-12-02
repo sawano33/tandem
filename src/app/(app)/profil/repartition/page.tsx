@@ -107,7 +107,6 @@ export default function PartagePage() {
               <input
                 value={incomes[id] ?? ""}
                 onChange={(e) => setIncomes((v) => ({ ...v, [id]: e.target.value }))}
-                onBlur={() => persist({})}
                 inputMode="decimal"
                 placeholder="0"
                 className={cx(inputClass, "font-num h-11 text-right")}
@@ -115,6 +114,21 @@ export default function PartagePage() {
               <span className="text-muted">€</span>
             </label>
           ))}
+          {(() => {
+            const saved = settings?.incomes ?? {};
+            const dirty = ids.some((id) => (saved[id] ?? 0) !== incomeCents[id]);
+            return (
+              <button
+                disabled={!dirty}
+                onClick={async () => {
+                  if (await persist({})) d.toast("Salaires enregistrés");
+                }}
+                className="press h-11 w-full rounded-2xl bg-strong text-[14.5px] font-semibold text-on-strong disabled:bg-surface-2 disabled:text-muted"
+              >
+                {dirty ? "Enregistrer les salaires" : "Salaires enregistrés"}
+              </button>
+            );
+          })()}
           {mode === "prorata" && r.missingIncomes && <p className="text-[12.5px] text-muted">Indiquez les deux salaires nets. En attendant, c&apos;est moitié-moitié.</p>}
         </Card>
       )}
