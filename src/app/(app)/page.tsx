@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useMemo } from "react";
-import { ArrowRight, CalendarClock } from "lucide-react";
+import { ArrowRight, CalendarClock, Mic } from "lucide-react";
+import { openVoice } from "@/components/VoiceSheet";
 import { useData } from "@/lib/store";
 import { money, monthStart, relativeDue } from "@/lib/format";
 import { homeSummary, shareCharges, shareModeOf, txOfMonth, usageSlices } from "@/lib/finance";
@@ -55,7 +56,9 @@ export default function HomePage() {
   return (
     <Page>
       <header className="grid grid-cols-[48px_1fr_48px] items-center pt-2">
-        <span />
+        <button onClick={openVoice} aria-label="Dicter une dépense" className="press flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink">
+          <Mic size={20} />
+        </button>
         <h1 className="flex justify-center">
           <LogoLoop size={26} wordHeight={26} withWord />
         </h1>

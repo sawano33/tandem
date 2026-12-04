@@ -2,7 +2,8 @@
 
 import { confirmAction } from "@/lib/demo";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link2, Trash2 } from "lucide-react";
+import { Link2, Mic, Trash2 } from "lucide-react";
+import { openVoice } from "./VoiceSheet";
 import { useData } from "@/lib/store";
 import { centsToInput, money, parseAmount, today, toISODate, parseISODate, monthStart, dayShort } from "@/lib/format";
 import { effectiveBudgets, matchPendingCharge, occurrencesForMonth, type Occurrence } from "@/lib/finance";
@@ -176,6 +177,17 @@ export function AddSheet() {
         </div>
       }
     >
+      {!editing && (
+        <button
+          onClick={() => {
+            closeSheet();
+            setTimeout(openVoice, 250);
+          }}
+          className="press mb-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-surface-2 py-2.5 text-[14px] font-semibold text-ink"
+        >
+          <Mic size={17} /> Dicter plutôt
+        </button>
+      )}
       {!editing && (
         <Segmented
           value={kind}
