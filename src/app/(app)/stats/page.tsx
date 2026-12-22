@@ -125,6 +125,7 @@ export default function StatsPage() {
         <UsageCard
           title="Utilisation"
           income={cur.income}
+          monthTx={txs}
           usage={usageSlices({ monthTx: txs, scope, categories: d.categories, income: cur.income, saving: cur.saving, pendingCharges: 0 })}
         />
       </div>

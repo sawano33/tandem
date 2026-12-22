@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import Link from "next/link";
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import type { Profile } from "@/lib/types";
 import { LogoLoop } from "./Logo";
@@ -227,9 +228,9 @@ export function Sheet({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center" role="dialog" aria-modal="true">
+  if (!open || typeof document === "undefined") return null;
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center" role="dialog" aria-modal="true">
       <button aria-label="Fermer" className="animate-fade absolute inset-0 bg-aubergine/40 backdrop-blur-[2px]" onClick={onClose} />
       <div className="animate-sheet relative flex max-h-[92dvh] w-full max-w-md flex-col rounded-t-[28px] bg-bg">
         <div className="flex items-center justify-between px-5 pb-1 pt-3">
@@ -242,7 +243,8 @@ export function Sheet({
         <div className="no-scrollbar flex-1 overflow-y-auto overflow-x-hidden px-5 pb-4 pt-3">{children}</div>
         {footer && <div className="pb-safe bg-bg px-5 pt-3">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -281,15 +281,16 @@ export function usageSlices(params: {
   const base0 = Math.max(income, spent + saving + pendingCharges) || 1;
   const big = all.filter((c) => c.cents / base0 >= 0.04 && c.name !== "Autres");
   const small = all.filter((c) => !big.includes(c));
-  const cats = [...big];
+  const cats: ((typeof all)[number] & { catIds?: string[]; detail?: string })[] = big.map((c) => ({ ...c, catIds: [c.id] }));
   if (small.length) {
     cats.push({
       id: "others", name: small.length === 1 ? small[0].name : "Autres", icon: "ellipsis", color: "#8E84AE", kind: "expense",
       cents: small.reduce((s, c) => s + c.cents, 0), share: 0,
       detail: small.map((c) => c.name).join(", "),
-    } as (typeof all)[number] & { detail: string });
+      catIds: small.map((c) => c.id),
+    });
   }
-  const slices: { id: string; name: string; color: string; icon: string; cents: number; kind: "expense" | "saving" | "pending" | "left"; detail?: string }[] = [...cats];
+  const slices: { id: string; name: string; color: string; icon: string; cents: number; kind: "expense" | "saving" | "pending" | "left"; detail?: string; catIds?: string[] }[] = [...cats];
   if (saving > 0) slices.push({ id: "saving", name: "Épargne", color: "#F4EFF8", icon: "piggy-bank", cents: saving, kind: "saving" });
   if (pendingCharges > 0) slices.push({ id: "pending", name: "Charges à venir", color: "#5A4C8E", icon: "calendar-clock", cents: pendingCharges, kind: "pending" });
   const left = income - spent - saving - pendingCharges;

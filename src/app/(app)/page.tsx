@@ -139,7 +139,7 @@ export default function HomePage() {
 
       {/* 3. Où va l'argent */}
       <div className="mt-7">
-        <UsageCard key={scope} usage={usage} income={s.income} estimated={s.estimated} />
+        <UsageCard key={scope} usage={usage} income={s.income} estimated={s.estimated} monthTx={monthTx} pending={pending} />
       </div>
     </Page>
   );
